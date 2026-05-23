@@ -36,6 +36,38 @@ Agent loop + WebUI，素材分析和剪辑能力通过 MCP 注入
 - 版权和隐私问题：不考虑版权和隐私，我自己个人本地部署用
 
 
+## 快速开始
+
+### 1. 初始化项目
+
+```bash
+./init.sh
+```
+
+这将自动安装所有依赖并创建配置文件。
+
+### 2. 配置环境变量
+
+编辑 `backend/.env` 文件，配置 LLM 参数：
+
+```bash
+SIMPLE_LLM_API_KEY=
+SIMPLE_LLM_BASE_URL=http://localhost:10101/v1
+SIMPLE_LLM_MODEL=Qwen3.5-0.8B
+```
+
+### 3. 启动服务
+
+```bash
+./run.sh
+```
+
+服务将在以下地址启动：
+- Frontend: http://localhost:10202
+- Backend API: http://localhost:10201/docs
+
+---
+
 ## 技术方案
 
 ![技术方案](./docs/技术方案.png)
