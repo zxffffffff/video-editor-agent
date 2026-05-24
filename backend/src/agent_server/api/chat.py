@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, BaseMessage
 
 from agent_server.agent.graph import graph
 from agent_server.models.schemas import ChatRequest
@@ -13,30 +13,87 @@ from agent_server.models.schemas import ChatRequest
 router = APIRouter()
 
 
+def _message_to_dict(msg: BaseMessage) -> dict:
+    """将 LangChain 消息转换为字典格式"""
+    result = {
+        "role": msg.type,
+        "content": msg.content
+    }
+    
+    if hasattr(msg, "tool_calls") and msg.tool_calls:
+        result["tool_calls"] = msg.tool_calls
+    if isinstance(msg, ToolMessage):
+        result["tool_call_id"] = msg.tool_call_id
+        result["name"] = msg.name
+    
+    return result
+
+
 async def _generate_stream(request: ChatRequest) -> AsyncGenerator[str, None]:
     """生成兼容 Vercel AI SDK Data Stream Protocol 的流式响应。
 
-    输出格式: 0:"token_text"\n
-    其中 token_text 是 JSON 编码的字符串内容。
+    输出格式: 
+      0:"token_text"\n              - 文本内容
+      8:"tool_call_data"\n         - 工具调用
+      9:"tool_result_data"\n       - 工具结果
     """
     # 将请求消息转换为 LangChain 消息格式
-    messages = [
-        HumanMessage(content=msg.content) if msg.role == "user" else
-        {"role": msg.role, "content": msg.content}
-        for msg in request.messages
-    ]
+    messages = []
+    for msg in request.messages:
+        if msg.role == "user":
+            messages.append(HumanMessage(content=msg.content))
+        elif msg.role == "assistant":
+            messages.append(AIMessage(content=msg.content))
+        elif msg.role == "tool":
+            # 处理工具消息（如果有）
+            continue
+        else:
+            messages.append({"role": msg.role, "content": msg.content})
 
     input_data = {"messages": messages}
+    final_message = None
 
-    # 使用 astream_events 获取流式 token
+    # 使用 astream_events 获取流式事件
     async for event in graph.astream_events(input_data, version="v2"):
-        if event["event"] == "on_chat_model_stream":
+        event_type = event["event"]
+        event_name = event.get("name", "")
+        
+        if event_type == "on_chat_model_stream":
+            # 文本 token 流式输出
             chunk = event["data"]["chunk"]
             if hasattr(chunk, "content") and chunk.content:
-                # Vercel AI SDK Data Stream Protocol 格式:
-                # 0:"token_text"\n
                 token = json.dumps(chunk.content, ensure_ascii=False)
                 yield f"0:{token}\n"
+        
+        elif event_type == "on_tool_start":
+            # 工具开始调用
+            tool_name = event_name
+            tool_input = event["data"].get("input", {})
+            data = {
+                "name": tool_name,
+                "input": tool_input
+            }
+            yield f"8:{json.dumps(data, ensure_ascii=False)}\n"
+        
+        elif event_type == "on_tool_end":
+            # 工具调用完成
+            tool_name = event_name
+            tool_output = event["data"].get("output", {})
+            data = {
+                "name": tool_name,
+                "output": tool_output
+            }
+            yield f"9:{json.dumps(data, ensure_ascii=False)}\n"
+        
+        elif event_type == "on_chain_end" and event_name == "LangGraph":
+            # 链执行结束，获取最终状态
+            output = event["data"].get("output", {})
+            final_messages = output.get("messages", [])
+            if final_messages:
+                final_message = final_messages[-1]
+
+    # 确保发送完成标记
+    yield ""
 
 
 @router.post("/api/chat")

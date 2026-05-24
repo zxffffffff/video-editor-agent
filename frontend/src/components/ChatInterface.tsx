@@ -2,76 +2,94 @@ import {
   ThreadPrimitive,
   ComposerPrimitive,
   MessagePrimitive,
-  useMessage
+  AuiIf,
+  useAuiState
 } from '@assistant-ui/react';
-import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
+import { ArrowUpIcon } from 'lucide-react';
 
 export function ChatInterface() {
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <ThreadPrimitive.Root className="flex h-full flex-col bg-gray-50">
       {/* 顶部标题栏 */}
-      <header className="px-4 py-3 border-b bg-white shadow-sm">
+      <header className="px-4 py-3 border-b bg-white shadow-sm flex items-center justify-between">
         <h1 className="text-lg font-semibold text-gray-800">Video Editor Agent</h1>
+        <AssistantStateIndicator />
       </header>
       
       {/* 聊天消息区域 */}
-      <main className="flex-1 overflow-y-auto p-4">
-        <ThreadPrimitive.Viewport className="max-w-3xl mx-auto">
-          <ThreadPrimitive.Messages 
-            components={{
-              UserMessage: UserMessage,
-              AssistantMessage: AssistantMessage,
-            }}
-          />
-        </ThreadPrimitive.Viewport>
-      </main>
-      
-      {/* 底部输入框 */}
-      <footer className="border-t bg-white p-4">
-        <div className="max-w-3xl mx-auto">
-          <ComposerPrimitive.Root className="flex items-end gap-2">
+      <ThreadPrimitive.Viewport className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+        {/* 空状态 */}
+        <AuiIf condition={(s) => s.thread.isEmpty}>
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <h2 className="text-2xl font-semibold text-gray-800 mb-2">
+              欢迎使用 Video Editor Agent
+            </h2>
+            <p className="text-gray-600">
+              告诉我您需要做什么，我会帮您完成
+            </p>
+          </div>
+        </AuiIf>
+        
+        {/* 消息列表 */}
+        <ThreadPrimitive.Messages>
+          {({ message }) => {
+            if (message.role === "user") return <UserMessage />;
+            return <AssistantMessage />;
+          }}
+        </ThreadPrimitive.Messages>
+        
+        {/* 底部输入框（粘性定位） */}
+        <ThreadPrimitive.ViewportFooter className="sticky bottom-0 pt-2">
+          <ComposerPrimitive.Root className="flex w-full flex-col rounded-2xl border border-gray-300 bg-white shadow-sm">
             <ComposerPrimitive.Input 
-              className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Type a message..."
+              placeholder="输入消息，例如：帮我分析视频素材..."
+              className="min-h-12 w-full resize-none bg-transparent px-4 py-3 text-sm focus:outline-none"
+              rows={1}
             />
-            <ComposerPrimitive.Send className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50">
-              Send
-            </ComposerPrimitive.Send>
+            <div className="flex items-center justify-end px-3 pb-3">
+              <ComposerPrimitive.Send className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-medium hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                <ArrowUpIcon className="w-4 h-4" />
+                <span>发送</span>
+              </ComposerPrimitive.Send>
+            </div>
           </ComposerPrimitive.Root>
-        </div>
-      </footer>
+        </ThreadPrimitive.ViewportFooter>
+      </ThreadPrimitive.Viewport>
+    </ThreadPrimitive.Root>
+  );
+}
+
+// 加载状态指示器
+function AssistantStateIndicator() {
+  const state = useAuiState((s) => s.thread.isRunning);
+  
+  if (!state) return null;
+  
+  return (
+    <div className="flex items-center gap-2 text-sm text-gray-600">
+      <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      <span>思考中...</span>
     </div>
   );
 }
 
+// 用户消息组件
 function UserMessage() {
   return (
-    <MessagePrimitive.Root className="flex justify-end mb-4">
-      <div className="max-w-[70%] rounded-lg bg-blue-500 text-white px-4 py-2">
-        <MessagePrimitive.Content />
+    <MessagePrimitive.Root className="flex justify-end">
+      <div className="max-w-[80%] rounded-2xl bg-blue-500 px-4 py-3 text-sm text-white shadow-sm">
+        <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
   );
 }
 
+// AI 助手消息组件
 function AssistantMessage() {
-  const message = useMessage();
-  
   return (
-    <MessagePrimitive.Root className="flex justify-start mb-4">
-      <div className="max-w-[70%] rounded-lg bg-white border border-gray-200 px-4 py-2">
-        {message.parts?.map((part, index) => {
-          if (part.type === 'text') {
-            return (
-              <MarkdownTextPrimitive 
-                key={index} 
-                content={part.content} 
-                className="prose prose-sm max-w-none"
-              />
-            );
-          }
-          return null;
-        })}
+    <MessagePrimitive.Root className="flex justify-start">
+      <div className="max-w-[80%] rounded-2xl bg-white border border-gray-200 px-4 py-3 text-sm shadow-sm">
+        <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
   );

@@ -9,10 +9,14 @@ dependencies = [
     "langchain-core>=1.4.0",
     "langchain-openai>=1.2.2",
     "langgraph>=1.2.1",
+    # "langchain-mcp>=0.3.0",  # 暂时禁用：阿里云镜像版本冲突
+    # "mcp>=1.6.0",            # 暂时禁用：MCP 功能待后续集成
     "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
     "sse-starlette>=3.4.4",
     "uvicorn>=0.47.0",
+    "httpx>=0.27.0",
+    "socksio>=1.0.0",          # SOCKS 代理支持
 ]
 
 [build-system]

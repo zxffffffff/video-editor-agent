@@ -48,15 +48,32 @@ Agent loop + WebUI，素材分析和剪辑能力通过 MCP 注入
 
 ### 2. 配置环境变量
 
-编辑 `backend/.env` 文件，配置 LLM 参数：
+编辑 `backend/.env` 文件，配置 LLM 和 MCP 参数：
 
 ```bash
+# LLM 配置
 SIMPLE_LLM_API_KEY=
 SIMPLE_LLM_BASE_URL=http://localhost:10101/v1
 SIMPLE_LLM_MODEL=Qwen3.5-0.8B
+
+# MCP 服务器配置（FireRed-OpenStoryline）
+STORYLINE_MCP_URL=http://localhost:8001/mcp
+STORYLINE_SESSION_ID=video_editor_agent_001
 ```
 
-### 3. 启动服务
+### 3. 启动 FireRed-OpenStoryline MCP 服务器
+
+首先启动 FireRed-OpenStoryline 的 MCP 服务器，暴露视频处理能力：
+
+```bash
+cd ../FireRed-OpenStoryline
+# 确保已配置好 config.toml
+PYTHONPATH=src python -m open_storyline.mcp.server
+```
+
+MCP 服务器将在 http://localhost:8001/mcp 启动
+
+### 4. 启动 video-editor-agent 服务
 
 ```bash
 ./run.sh
@@ -65,6 +82,23 @@ SIMPLE_LLM_MODEL=Qwen3.5-0.8B
 服务将在以下地址启动：
 - Frontend: http://localhost:10202
 - Backend API: http://localhost:10201/docs
+
+## 集成的 FireRed-OpenStoryline 能力
+
+通过 MCP 协议，video-editor-agent 可以访问以下 FireRed-OpenStoryline 的能力：
+
+1. **storyline_load_media** - 加载和索引素材文件
+2. **storyline_search_media** - 在线搜索媒体素材
+3. **storyline_split_shots** - 视频镜头分割
+4. **storyline_understand_clips** - 视频内容语义分析
+5. **storyline_generate_script** - 智能生成视频脚本
+6. **storyline_select_bgm** - 背景音乐推荐
+7. **storyline_plan_timeline** - 视频时间线规划
+8. **storyline_render_video** - 最终视频渲染
+9. **storyline_local_asr** - 本地语音识别
+10. **storyline_speech_rough_cut** - 口播视频粗剪
+11. **storyline_generate_ai_transition** - AI 转场生成
+12. **storyline_read_node_history** - 读取节点执行历史
 
 ---
 
